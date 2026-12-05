@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coin Flip</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap');
+
+    :root {
+      --bg-primary: #0d0f14;
+      --bg-surface: #151821;
+      --bg-elevated: #1c202b;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #f1f5f9;
+      --text-muted: #8b95a5;
+      --gold-light: #f3dc98;
+      --gold-mid: #cfa446;
+      --gold-dark: #8c6820;
+      --silver-light: #e2e8f0;
+      --silver-mid: #94a3b8;
+      --silver-dark: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      background-image: radial-gradient(circle at 50% 0%, rgba(207, 164, 70, 0.07) 0%, transparent 55%);
+      color: var(--text-primary);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .font-serif-display {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* 3D Coin Stage */
+    .coin-stage {
+      perspective: 1000px;
+      width: 148px;
+      height: 148px;
+      margin: 0 auto;
+    }
+
+    .coin {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .coin.is-idle {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .coin-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      box-shadow:
+        inset 0 0 0 4px rgba(255, 255, 255, 0.14),
+        inset 0 0 0 8px rgba(0, 0, 0, 0.18),
+        0 18px 36px -10px rgba(0, 0, 0, 0.7);
+    }
+
+    .coin-face--heads {
+      background: conic-gradient(
+        from 140deg,
+        var(--gold-mid),
+        var(--gold-light) 22%,
+        var(--gold-mid) 45%,
+        var(--gold-dark) 70%,
+        var(--gold-mid) 100%
+      );
+      color: #241904;
+      transform: rotateY(0deg);
+    }
+
+    .coin-face--tails {
+      background: conic-gradient(
+        from 140deg,
+        var(--silver-mid),
+        var(--silver-light) 22%,
+        var(--silver-mid) 45%,
+        var(--silver-dark) 70%,
+        var(--silver-mid) 100%
+      );
+      color: #0f172a;
+      transform: rotateY(180deg);
+    }
+
+    .coin-rim-ring {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 0, 0, 0.28);
+      pointer-events: none;
+    }
+
+    /* Subtle toss arc shadow */
+    .coin-shadow {
+      width: 104px;
+      height: 14px;
+      margin: 14px auto 0;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, transparent 72%);
+      transition: transform 0.55s ease, opacity 0.55s ease;
+    }
+
+    .coin-shadow.is-airborne {
+      transform: scale(0.62);
+      opacity: 0.35;
+    }
+
+    /* Prediction Cards */
+    .choice-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.18s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: #222735;
+    }
+
+    .choice-btn[aria-pressed="true"][data-choice="heads"] {
+      border-color: rgba(207, 164, 70, 0.7);
+      background: rgba(207, 164, 70, 0.1);
+      box-shadow: 0 0 0 1px rgba(207, 164, 70, 0.25);
+    }
+
+    .choice-btn[aria-pressed="true"][data-choice="tails"] {
+      border-color: rgba(148, 163, 184, 0.7);
+      background: rgba(148, 163, 184, 0.1);
+      box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.25);
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .stake-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      transition: all 0.16s ease;
+    }
+
+    .stake-btn:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--text-primary);
+    }
+
+    .stake-btn[aria-pressed="true"] {
+      border-color: rgba(207, 164, 70, 0.6);
+      background: rgba(207, 164, 70, 0.12);
+      color: #f3dc98;
+    }
+
+    .stake-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .flip-btn {
+      background: #f1f5f9;
+      color: #0d0f14;
+      transition: all 0.18s ease;
+    }
+
+    .flip-btn:hover:not(:disabled) {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .flip-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .flip-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-result {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+  <main class="w-full max-w-md rounded-2xl border border-white/10 bg-[#151821] p-6 sm:p-8 shadow-2xl">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-5">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-slate-100">Coin Flip</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Predict the outcome before the toss</p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div
+          class="px-2.5 py-1 rounded-lg bg-[#1c202b] border border-white/10 flex items-center gap-1.5 mr-1"
+          title="Current points balance"
+        >
+          <span class="w-2 h-2 rounded-full bg-[#cfa446]"></span>
+          <span id="pointsBalance" class="text-xs font-semibold text-slate-100 tabular-nums">100</span>
+          <span class="text-[11px] text-slate-400">pts</span>
+        </div>
+        <button
+          id="soundToggle"
+          type="button"
+          aria-label="Toggle sound"
+          title="Toggle sound"
+          class="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors"
+        >
+          <!-- Sound On Icon -->
+          <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <!-- Sound Off Icon -->
+          <svg id="iconSoundOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button
+          id="resetBtn"
+          type="button"
+          aria-label="Reset session"
+          title="Reset stats and points"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors"
+        >
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Coin Stage -->
+    <section class="py-3 flex flex-col items-center">
+      <div class="coin-stage">
+        <div id="coin" class="coin is-idle" aria-live="polite">
+          <!-- Heads -->
+          <div class="coin-face coin-face--heads">
+            <div class="coin-rim-ring"></div>
+            <svg class="w-8 h-8 mb-1 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 18h20"></path>
+              <path d="M4 18l1-9 5 4 2-7 2 7 5-4 1 9"></path>
+            </svg>
+            <span class="font-serif-display text-sm font-bold tracking-[0.2em] uppercase">Heads</span>
+          </div>
+          <!-- Tails -->
+          <div class="coin-face coin-face--tails">
+            <div class="coin-rim-ring"></div>
+            <svg class="w-8 h-8 mb-1 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="7"></circle>
+              <path d="M12 8v8"></path>
+              <path d="M8 12h8"></path>
+            </svg>
+            <span class="font-serif-display text-sm font-bold tracking-[0.2em] uppercase">Tails</span>
+          </div>
+        </div>
+      </div>
+      <div id="coinShadow" class="coin-shadow"></div>
+
+      <!-- Result Banner -->
+      <div id="resultBanner" class="mt-4 min-h-[52px] flex flex-col items-center justify-center text-center">
+        <p id="resultHeadline" class="text-sm font-medium text-slate-400">
+          Select Heads or Tails to begin
+        </p>
+        <p id="resultSubtext" class="text-xs text-slate-500 mt-0.5">You start with 100 free points</p>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <section class="mt-3 space-y-3">
+      <!-- Stake Selector -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-400">Wager</span>
+        <div class="flex items-center gap-1.5" role="group" aria-label="Wager points">
+          <button type="button" data-stake="10" aria-pressed="true" class="stake-btn rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums">10</button>
+          <button type="button" data-stake="25" aria-pressed="false" class="stake-btn rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums">25</button>
+          <button type="button" data-stake="50" aria-pressed="false" class="stake-btn rounded-lg px-2.5 py-1 text-xs font-medium tabular-nums">50</button>
+          <button type="button" data-stake="all" aria-pressed="false" class="stake-btn rounded-lg px-2.5 py-1 text-xs font-medium">All In</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3" role="group" aria-label="Prediction">
+        <button
+          id="btnHeads"
+          type="button"
+          data-choice="heads"
+          aria-pressed="false"
+          class="choice-btn rounded-xl py-3.5 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-slate-200"
+        >
+          <span class="w-2.5 h-2.5 rounded-full bg-[#cfa446]"></span>
+          <span>Heads</span>
+          <kbd class="hidden sm:inline-block text-[10px] text-slate-500 border border-white/10 rounded px-1.5 py-0.5 ml-auto">H</kbd>
+        </button>
+
+        <button
+          id="btnTails"
+          type="button"
+          data-choice="tails"
+          aria-pressed="false"
+          class="choice-btn rounded-xl py-3.5 px-4 flex items-center justify-center gap-2.5 text-sm font-medium text-slate-200"
+        >
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span>Tails</span>
+          <kbd class="hidden sm:inline-block text-[10px] text-slate-500 border border-white/10 rounded px-1.5 py-0.5 ml-auto">T</kbd>
+        </button>
+      </div>
+
+      <button
+        id="flipBtn"
+        type="button"
+        disabled
+        class="flip-btn w-full rounded-xl py-3.5 px-4 text-sm font-semibold tracking-wide"
+      >
+        Flip Coin
+      </button>
+    </section>
+
+    <!-- Session Stats -->
+    <footer class="mt-6 pt-5 border-t border-white/10">
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div>
+          <div id="statWins" class="text-base font-semibold text-slate-100 tabular-nums">0</div>
+          <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">Wins</div>
+        </div>
+        <div>
+          <div id="statLosses" class="text-base font-semibold text-slate-100 tabular-nums">0</div>
+          <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">Losses</div>
+        </div>
+        <div>
+          <div id="statRate" class="text-base font-semibold text-slate-100 tabular-nums">—</div>
+          <div class="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">Win Rate</div>
+        </div>
+      </div>
+
+      <!-- Recent Flips -->
+      <div id="historyRow" class="mt-4 flex items-center justify-center gap-1.5 min-h-[20px]" aria-label="Recent outcomes"></div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const STARTING_POINTS = 100;
+
+      const coinEl = document.getElementById('coin');
+      const coinShadowEl = document.getElementById('coinShadow');
+      const btnHeads = document.getElementById('btnHeads');
+      const btnTails = document.getElementById('btnTails');
+      const flipBtn = document.getElementById('flipBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const soundToggle = document.getElementById('soundToggle');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+      const stakeButtons = Array.from(document.querySelectorAll('.stake-btn'));
+
+      const pointsBalance = document.getElementById('pointsBalance');
+      const resultHeadline = document.getElementById('resultHeadline');
+      const resultSubtext = document.getElementById('resultSubtext');
+      const statWins = document.getElementById('statWins');
+      const statLosses = document.getElementById('statLosses');
+      const statRate = document.getElementById('statRate');
+      const historyRow = document.getElementById('historyRow');
+
+      const state = {
+        prediction: null, // 'heads' | 'tails'
+        stakeOption: '10', // '10' | '25' | '50' | 'all'
+        points: STARTING_POINTS,
+        isFlipping: false,
+        rotationDeg: 0,
+        wins: 0,
+        losses: 0,
+        history: [], // recent up to 10: { outcome, won }
+        soundEnabled: true,
+        audioCtx: null
+      };
+
+      function getEffectiveStake() {
+        if (state.points <= 0) return 0;
+        if (state.stakeOption === 'all') return state.points;
+        const parsed = parseInt(state.stakeOption, 10);
+        return Math.min(parsed, state.points);
+      }
+
+      function getAudioContext() {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            state.audioCtx = new AudioCtx();
+          }
+        }
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(() => {});
+        }
+        return state.audioCtx;
+      }
+
+      function playCoinFlickSound() {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2200, now);
+        osc.frequency.exponentialRampToValueAtTime(3400, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      function playOutcomeSound(won) {
+        if (!state.soundEnabled) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        if (won) {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(170, now + 0.18);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        }
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      function randomOutcome() {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return buf[0] % 2 === 0 ? 'heads' : 'tails';
+        }
+        return Math.random() < 0.5 ? 'heads' : 'tails';
+      }
+
+      function updateStakeButtons() {
+        stakeButtons.forEach((btn) => {
+          const val = btn.dataset.stake;
+          const isNumeric = val !== 'all';
+          const numVal = isNumeric ? parseInt(val, 10) : 0;
+          const unaffordable = state.points === 0 || (isNumeric && numVal > state.points);
+
+          btn.disabled = state.isFlipping || unaffordable;
+          btn.setAttribute('aria-pressed', String(val === state.stakeOption && !btn.disabled));
+        });
+
+        // If selected numeric stake exceeds current points, fall back to All In
+        if (state.points > 0 && state.stakeOption !== 'all' && parseInt(state.stakeOption, 10) > state.points) {
+          state.stakeOption = 'all';
+          stakeButtons.forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.stake === 'all'));
+          });
+        }
+      }
+
+      function updateFlipButton() {
+        if (state.isFlipping) {
+          flipBtn.disabled = true;
+          flipBtn.textContent = 'Flipping...';
+          return;
+        }
+        if (state.points <= 0) {
+          flipBtn.disabled = false;
+          flipBtn.textContent = 'Claim 100 Free Points';
+          return;
+        }
+        if (!state.prediction) {
+          flipBtn.disabled = true;
+          flipBtn.textContent = 'Flip Coin';
+          return;
+        }
+        const label = state.prediction === 'heads' ? 'Heads' : 'Tails';
+        flipBtn.disabled = false;
+        flipBtn.textContent = `Flip for ${label} (${getEffectiveStake()} pts)`;
+      }
+
+      function selectStake(option) {
+        if (state.isFlipping || state.points <= 0) return;
+        state.stakeOption = option;
+        updateStakeButtons();
+        updateFlipButton();
+      }
+
+      function selectPrediction(choice) {
+        if (state.isFlipping || state.points <= 0) return;
+        state.prediction = choice;
+
+        btnHeads.setAttribute('aria-pressed', String(choice === 'heads'));
+        btnTails.setAttribute('aria-pressed', String(choice === 'tails'));
+        updateFlipButton();
+
+        const label = choice === 'heads' ? 'Heads' : 'Tails';
+        resultHeadline.className = 'text-sm font-medium text-slate-300';
+        resultHeadline.textContent = `Prediction locked: ${label}`;
+        resultSubtext.className = 'text-xs text-slate-500 mt-0.5';
+        resultSubtext.textContent = `Wager ${getEffectiveStake()} pts and press Flip`;
+      }
+
+      function renderStats() {
+        pointsBalance.textContent = state.points;
+        statWins.textContent = state.wins;
+        statLosses.textContent = state.losses;
+        const total = state.wins + state.losses;
+        statRate.textContent = total > 0 ? `${Math.round((state.wins / total) * 100)}%` : '—';
+
+        historyRow.innerHTML = '';
+        state.history.forEach((item) => {
+          const pip = document.createElement('span');
+          const label = item.outcome === 'heads' ? 'H' : 'T';
+          pip.title = `${item.outcome === 'heads' ? 'Heads' : 'Tails'} (${item.won ? 'Win' : 'Loss'})`;
+          pip.className = [
+            'w-5 h-5 rounded-full text-[10px] font-semibold flex items-center justify-center border',
+            item.won
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+              : 'bg-rose-500/10 text-rose-400 border-rose-500/25'
+          ].join(' ');
+          pip.textContent = label;
+          historyRow.appendChild(pip);
+        });
+
+        updateStakeButtons();
+        updateFlipButton();
+      }
+
+      function flipCoin() {
+        if (state.isFlipping) return;
+
+        if (state.points <= 0) {
+          resetSession();
+          return;
+        }
+
+        if (!state.prediction) return;
+
+        const wager = getEffectiveStake();
+        state.isFlipping = true;
+        btnHeads.disabled = true;
+        btnTails.disabled = true;
+        updateStakeButtons();
+        updateFlipButton();
+
+        resultHeadline.className = 'text-sm font-medium text-slate-400';
+        resultHeadline.textContent = 'In the air...';
+        resultSubtext.className = 'text-xs text-slate-500 mt-0.5';
+        resultSubtext.textContent = `Called ${state.prediction === 'heads' ? 'Heads' : 'Tails'} for ${wager} pts`;
+
+        playCoinFlickSound();
+
+        const outcome = randomOutcome();
+        const extraSpins = 5 * 360;
+        const currentMod = state.rotationDeg % 360;
+        const targetMod = outcome === 'heads' ? 0 : 180;
+        let delta = targetMod - currentMod;
+        if (delta <= 0) delta += 360;
+
+        state.rotationDeg += extraSpins + delta;
+
+        coinEl.classList.remove('is-idle');
+        coinShadowEl.classList.add('is-airborne');
+        coinEl.style.transform = `rotateY(${state.rotationDeg}deg) scale(1.08)`;
+
+        setTimeout(() => {
+          coinShadowEl.classList.remove('is-airborne');
+          coinEl.style.transform = `rotateY(${state.rotationDeg}deg) scale(1)`;
+        }, 580);
+
+        setTimeout(() => {
+          const won = outcome === state.prediction;
+          if (won) {
+            state.wins += 1;
+            state.points += wager;
+          } else {
+            state.losses += 1;
+            state.points = Math.max(0, state.points - wager);
+          }
+
+          state.history.unshift({ outcome, won });
+          if (state.history.length > 10) {
+            state.history.pop();
+          }
+
+          playOutcomeSound(won);
+          state.isFlipping = false;
+          btnHeads.disabled = state.points <= 0;
+          btnTails.disabled = state.points <= 0;
+          renderStats();
+
+          const outcomeLabel = outcome === 'heads' ? 'Heads' : 'Tails';
+
+          if (state.points <= 0) {
+            resultHeadline.className = 'text-base font-semibold text-rose-400 animate-result';
+            resultHeadline.textContent = `You Lose — ${outcomeLabel} (-${wager} pts)`;
+            resultSubtext.className = 'text-xs text-slate-400 mt-0.5 animate-result';
+            resultSubtext.textContent = 'Out of points — claim 100 free points to continue';
+          } else {
+            resultHeadline.className = won
+              ? 'text-base font-semibold text-emerald-400 animate-result'
+              : 'text-base font-semibold text-rose-400 animate-result';
+            resultHeadline.textContent = won
+              ? `You Win — ${outcomeLabel} (+${wager} pts)`
+              : `You Lose — ${outcomeLabel} (-${wager} pts)`;
+
+            resultSubtext.className = 'text-xs text-slate-400 mt-0.5 animate-result';
+            resultSubtext.textContent = `Balance: ${state.points} pts`;
+          }
+        }, 1160);
+      }
+
+      function resetSession() {
+        if (state.isFlipping) return;
+        state.wins = 0;
+        state.losses = 0;
+        state.points = STARTING_POINTS;
+        state.stakeOption = '10';
+        state.history = [];
+        state.prediction = null;
+
+        btnHeads.disabled = false;
+        btnTails.disabled = false;
+        btnHeads.setAttribute('aria-pressed', 'false');
+        btnTails.setAttribute('aria-pressed', 'false');
+
+        resultHeadline.className = 'text-sm font-medium text-slate-400';
+        resultHeadline.textContent = 'Select Heads or Tails to begin';
+        resultSubtext.className = 'text-xs text-slate-500 mt-0.5';
+        resultSubtext.textContent = 'You start with 100 free points';
+
+        coinEl.classList.add('is-idle');
+        state.rotationDeg = 0;
+        coinEl.style.transform = 'rotateY(0deg)';
+
+        renderStats();
+      }
+
+      function toggleSound() {
+        state.soundEnabled = !state.soundEnabled;
+        iconSoundOn.classList.toggle('hidden', !state.soundEnabled);
+        iconSoundOff.classList.toggle('hidden', state.soundEnabled);
+      }
+
+      btnHeads.addEventListener('click', () => selectPrediction('heads'));
+      btnTails.addEventListener('click', () => selectPrediction('tails'));
+      stakeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => selectStake(btn.dataset.stake));
+      });
+      flipBtn.addEventListener('click', flipCoin);
+      resetBtn.addEventListener('click', resetSession);
+      soundToggle.addEventListener('click', toggleSound);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        const key = e.key.toLowerCase();
+        if (key === 'h') {
+          selectPrediction('heads');
+        } else if (key === 't') {
+          selectPrediction('tails');
+        } else if (key === ' ' || key === 'enter') {
+          if (!state.isFlipping && (state.prediction || state.points <= 0)) {
+            e.preventDefault();
+            flipCoin();
+          }
+        }
+      });
+
+      renderStats();
+    })();
+  </script>
+</body>
+</html>
